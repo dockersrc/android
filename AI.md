@@ -68,6 +68,12 @@ The Docker Hub push org is always `casjaysdev` regardless of where the repo is c
 8. **Only `root/`, `tmp/`, and `usr/` may exist at `rootfs/` top level** (PART 1).
 9. **Maintenance runs through the `dockersrc-bootstrap` agent** — do not improvise the
    update procedure from memory.
+10. **Output streams and exit codes** — every script under `rootfs/` (setup, entrypoint,
+   init.d, bin) writes errors, warnings and usage to stderr (`>&2`) and requested output to
+   stdout, and every non-zero exit has a one-line reason on stderr. Exit codes: `0` success,
+   `1` general error, `2` usage, `69` unavailable (unsupported arch or OS, missing tool,
+   download failed), `75` temporary failure, `77` permission denied, `78` invalid
+   configuration (sysexits.h for `65`-`78`); `__script_exit N` takes the same codes.
 
 ---
 
@@ -637,7 +643,7 @@ cd "$HOME/Projects/github/dockersrc/{name}" && buildx all
 `Dockerfile`; versioned variants get `build.{ver}.yml` (named `Build and Push {ver}`, no
 schedule trigger, fixed version tag only). All actions are SHA-pinned — never tag-pinned.
 
-- **Triggers:** `push` to `main`, monthly schedule, `workflow_dispatch`
+- **Triggers:** `push` to `main`, a schedule every 3 days (`cron: "0 0 */3 * *"`, UTC; no monthly schedule), `workflow_dispatch`
 - **Registry strategy:** always logs in to the Gitea registry via the auto-provided
   `GITEA_TOKEN`; conditionally logs in to Docker Hub when `vars.DOCKER_USERNAME` is set
   (`vars.DOCKER_USERNAME` + `secrets.DOCKER_PASSWORD`; `vars.DOCKER_REGISTRY` overrides
@@ -661,6 +667,8 @@ come from `gen-dockerfile actions`.
 # PART 8: VERIFICATION & COMMIT
 
 ## Syntax gates
+
+Every unit of work must pass all applicable local verification gates before commit, regardless of task type or files changed. Fix failures and rerun the affected gates until they pass; CI being absent or filtered never waives local verification.
 
 Every touched script must pass before commit:
 
@@ -697,7 +705,7 @@ git status --porcelain
 git diff --stat
 ```
 
-Write `.git/COMMIT_MESS` from the actual diff — subject ≤64 chars, body as
+Write `.git/COMMIT_MESS` from the actual diff — subject ≤64 chars that names the actual change (never a status line such as "all todo items completed"), body as
 `- path: change` bullets covering every changed file. Then:
 
 ```bash
