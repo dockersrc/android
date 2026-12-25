@@ -35,8 +35,8 @@ exitCode=0
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 # Main script
 # Pinned community arm64 builds (Google ships no Linux arm64 host binaries); SHA-256 verified before use
-CUSTOM_ARM64_TOOLS_VERSION="35.0.2"
-CUSTOM_ARM64_TOOLS_SHA256="db1cea2c4454d5f9c5a802646b2d1cf560b4ee7badbe23e51ab8e1881bb50fc2"
+CUSTOM_ARM64_TOOLS_VERSION="37.0.0"
+CUSTOM_ARM64_TOOLS_SHA256="f6a4783f86e4edb164df6e5444681f817039f5a75f626299e55904e82795e234"
 CUSTOM_ARM64_NDK_RELEASE="v1.0.7"
 CUSTOM_ARM64_NDK_SHA256="d088c89320c596dcd69cccd5c01a9c282825ece2301ccfdc2d46a64e0a1f48c2"
 
@@ -95,6 +95,21 @@ xz -dc "/tmp/tea/$CUSTOM_TEA_FILE" >"/usr/local/bin/tea"
 chmod 0755 "/usr/local/bin/tea"
 rm -rf "/tmp/tea"
 tea --version
+
+echo "Installing kotlin ${KOTLIN_VERSION}"
+CUSTOM_KOTLIN_FILE="kotlin-compiler-${KOTLIN_VERSION}.zip"
+CUSTOM_KOTLIN_URL="https://github.com/JetBrains/kotlin/releases/download/v${KOTLIN_VERSION}"
+mkdir -p "/tmp/kotlin"
+wget -q "$CUSTOM_KOTLIN_URL/$CUSTOM_KOTLIN_FILE" -O "/tmp/kotlin/$CUSTOM_KOTLIN_FILE"
+wget -q "$CUSTOM_KOTLIN_URL/$CUSTOM_KOTLIN_FILE.sha256" -O "/tmp/kotlin/$CUSTOM_KOTLIN_FILE.sha256"
+# the release checksum file holds the bare hash, without a file name
+(cd "/tmp/kotlin" && printf '%s  %s\n' "$(cat "$CUSTOM_KOTLIN_FILE.sha256")" "$CUSTOM_KOTLIN_FILE" | sha256sum -c -)
+rm -rf "/opt/kotlinc"
+unzip -q "/tmp/kotlin/$CUSTOM_KOTLIN_FILE" -d "/opt"
+ln -sfn "/opt/kotlinc/bin/kotlinc" "/usr/local/bin/kotlinc"
+ln -sfn "/opt/kotlinc/bin/kotlin" "/usr/local/bin/kotlin"
+rm -rf "/tmp/kotlin"
+kotlinc -version
 
 if [ -n "$ANDROID_SDK_ROOT" ]; then
   echo "Installing the Android SDK cmdline-tools"

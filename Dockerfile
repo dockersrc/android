@@ -1,7 +1,7 @@
 # Docker image for android using the debian template
 ARG IMAGE_NAME="android"
 ARG PHP_SERVER="android"
-ARG BUILD_DATE="202608141335"
+ARG BUILD_DATE="202612241251"
 ARG LANGUAGE="en_US.UTF-8"
 ARG TIMEZONE="America/New_York"
 ARG WWW_ROOT_DIR="/usr/local/share/httpd/default"
@@ -9,6 +9,7 @@ ARG PATH="/usr/local/etc/docker/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/us
 
 ARG USER="root"
 ARG SHELL_OPTS="set -e -o pipefail"
+ARG DEBIAN_FRONTEND=noninteractive
 
 ARG SERVICE_PORT=""
 ARG EXPOSE_PORTS=""
@@ -19,14 +20,15 @@ ARG NODE_MANAGER="system"
 ARG JAVA_HOME="/opt/jdk-17"
 ARG ANDROID_SDK_ROOT="/opt/android-sdk"
 ARG ANDROID_CMDLINE_TOOLS_VERSION="15859902"
-ARG ANDROID_PLATFORM_VERSIONS="android-34,android-35"
+ARG ANDROID_PLATFORM_VERSIONS="android-34,android-35,android-36,android-37.2"
 ARG ANDROID_BUILD_TOOLS_VERSION="35.0.0"
 ARG ANDROID_NDK_VERSION="27.3.13750724"
 ARG ANDROID_CMAKE_VERSION="3.31.6"
-ARG GRADLE_VERSION="8.14.5"
+ARG GRADLE_VERSION="8.14.9"
 ARG GRADLE_USER_HOME="/root/.gradle"
-ARG GLAB_VERSION="1.131.0"
+ARG GLAB_VERSION="1.141.0"
 ARG TEA_VERSION="0.16.0"
+ARG KOTLIN_VERSION="2.5.0"
 
 ARG IMAGE_REPO="casjaysdev/android"
 ARG IMAGE_VERSION="latest"
@@ -70,8 +72,9 @@ ARG GRADLE_VERSION
 ARG GRADLE_USER_HOME
 ARG GLAB_VERSION
 ARG TEA_VERSION
+ARG KOTLIN_VERSION
 
-ARG PACK_LIST="wget unzip git curl gnupg xz-utils"
+ARG PACK_LIST="wget unzip git curl gnupg xz-utils bash shfmt shellcheck "
 
 ENV ENV=~/.profile
 ENV SHELL="/bin/sh"
@@ -94,10 +97,15 @@ ENV ANDROID_NDK_VERSION="${ANDROID_NDK_VERSION}"
 ENV ANDROID_CMAKE_VERSION="${ANDROID_CMAKE_VERSION}"
 ENV GRADLE_VERSION="${GRADLE_VERSION}"
 ENV GRADLE_USER_HOME="${GRADLE_USER_HOME}"
+ENV KOTLIN_VERSION="${KOTLIN_VERSION}"
 ENV PATH="${PATH}:${JAVA_HOME}/bin:${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin:${ANDROID_SDK_ROOT}/platform-tools:${ANDROID_SDK_ROOT}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}:${ANDROID_SDK_ROOT}/cmake/${ANDROID_CMAKE_VERSION}/bin"
 
 USER ${USER}
 WORKDIR /root
+
+RUN set -e; \
+  echo "Configuring apt sources"; \
+  true
 
 RUN set -e; \
   echo "Updating the system"; \
@@ -192,7 +200,7 @@ RUN echo "Custom Applications"; \
 echo ""
 
 RUN echo "Running custom commands"; \
-  if [ -f "/root/docker/setup/05-custom.sh" ];then echo "Running the custom script";/root/docker/setup/05-custom.sh||{ echo "Failed to execute /root/docker/setup/05-custom.sh" && exit 10; };echo "Done running the custom script";fi; \
+  if [ -f "/root/docker/setup/05-custom.sh" ];then echo "Running the custom script";/root/docker/setup/05-custom.sh||{ echo "Failed to execute /root/docker/setup/05-custom.sh" >&2 && exit 10; };echo "Done running the custom script";fi; \
   echo ""
 
 RUN echo "Running final commands before cleanup"; \
@@ -243,6 +251,7 @@ ARG ANDROID_CMAKE_VERSION
 ARG ANDROID_NDK_VERSION
 ARG GRADLE_VERSION
 ARG GRADLE_USER_HOME
+ARG KOTLIN_VERSION
 ARG LICENSE="WTFPL"
 ARG ENV_PORTS="${EXPOSE_PORTS}"
 
@@ -291,6 +300,7 @@ ENV ANDROID_CMAKE_VERSION="${ANDROID_CMAKE_VERSION}"
 ENV ANDROID_NDK_VERSION="${ANDROID_NDK_VERSION}"
 ENV GRADLE_VERSION="${GRADLE_VERSION}"
 ENV GRADLE_USER_HOME="${GRADLE_USER_HOME}"
+ENV KOTLIN_VERSION="${KOTLIN_VERSION}"
 ENV PATH="${PATH}:${JAVA_HOME}/bin:${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin:${ANDROID_SDK_ROOT}/platform-tools:${ANDROID_SDK_ROOT}/build-tools/${ANDROID_BUILD_TOOLS_VERSION}:${ANDROID_SDK_ROOT}/cmake/${ANDROID_CMAKE_VERSION}/bin"
 
 COPY --from=build /. /

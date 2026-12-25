@@ -12,32 +12,37 @@ is identical across projects does.
 | Component | Version | Notes |
 |---|---|---|
 | Base OS | `casjaysdev/debian` | via `ENV_PULL_URL` |
+| Shell tooling | `bash`, `shfmt`, `shellcheck` | Debian packages |
 | JDK | 17 (Temurin) | installed from the Adoptium apt repo, `JAVA_HOME=/opt/jdk-17` |
 | Android SDK cmdline-tools | `15859902` | `$ANDROID_SDK_ROOT/cmdline-tools/latest` |
-| Android platforms | `android-34`, `android-35` | via `sdkmanager` |
+| Android platforms | `android-34`, `android-35`, `android-36`, `android-37.2` | via `sdkmanager` |
 | Android build-tools | `35.0.0` | via `sdkmanager` |
 | Android NDK | `27.3.13750724` (r27d LTS) | via `sdkmanager`, for native/JNI builds |
 | CMake | `3.31.6` | via `sdkmanager`, for native/JNI builds |
-| Gradle | `8.14.5` | wrapper distribution pre-warmed into `$GRADLE_USER_HOME` (hashed dist dir, `.ok` marker) so `./gradlew` never re-downloads it; also linked as `/usr/local/bin/gradle` |
+| Gradle | `8.14.9` | wrapper distribution pre-warmed into `$GRADLE_USER_HOME` (hashed dist dir, `.ok` marker) so `./gradlew` never re-downloads it; also linked as `/usr/local/bin/gradle` |
+| Kotlin compiler | `kotlinc` `2.5.0` | official JetBrains release zip in `/opt/kotlinc`, SHA-256 verified |
 | GitHub CLI | `gh` | from the official apt repo, for release/CI steps that shell out to `gh` |
-| GitLab CLI | `glab` `1.131.0` | official release tarball, SHA-256 verified |
+| GitLab CLI | `glab` `1.141.0` | official release tarball, SHA-256 verified |
 | Gitea CLI | `tea` `0.16.0` | official release binary, SHA-256 verified |
 
-The NDK and SDK CMake only ship Linux x86_64 host binaries, so they are
-installed on the `linux/amd64` image only; the `linux/arm64` image omits them.
+Google ships no Linux arm64 host binaries for the NDK, build-tools or
+platform-tools. The `linux/arm64` image uses community builds instead
+(`lzhiyong/android-sdk-tools` 37.0.0 over build-tools and platform-tools,
+`kaspersigi/android-ndk-r27d-linux-aarch64` for the NDK, both SHA-256
+verified) and links Debian's `cmake` and `ninja` as the SDK CMake.
 
 `ANDROID_HOME` / `ANDROID_SDK_ROOT` default to `/opt/android-sdk`.
 `GRADLE_USER_HOME` defaults to `/root/.gradle`. All of the above are
 overridable at build time via `--build-arg` (see `Dockerfile` for the full
 `ARG` list and defaults: `ANDROID_CMDLINE_TOOLS_VERSION`,
 `ANDROID_PLATFORM_VERSIONS`, `ANDROID_BUILD_TOOLS_VERSION`,
-`ANDROID_NDK_VERSION`, `ANDROID_CMAKE_VERSION`, `GRADLE_VERSION`, `GLAB_VERSION`, `TEA_VERSION`).
+`ANDROID_NDK_VERSION`, `ANDROID_CMAKE_VERSION`, `GRADLE_VERSION`, `GLAB_VERSION`, `TEA_VERSION`, `KOTLIN_VERSION`).
 
 ### How it's built
 
 - `PACK_LIST` (wired from `ENV_PACKAGES` in `.env.scripts`) installs
-  `wget unzip git curl gnupg xz-utils` from the base distro's own repos — the minimum
-  needed to fetch and unpack everything else. `ca-certificates` is already
+  `wget unzip git curl gnupg xz-utils bash shfmt shellcheck` from the base distro's own repos: the fetch and
+  unpack tools plus the shell tooling. `ca-certificates` is already
   installed by the base template before `PACK_LIST` runs.
 - `rootfs/root/docker/setup/02-packages.sh` adds the Adoptium Temurin and
   GitHub CLI apt repositories (both need a keyring + `sources.list.d` entry
@@ -81,6 +86,75 @@ docker run -d \
 -v "/var/lib/srv/root/docker/casjaysdev/android/latest/config:/config:z" \
 casjaysdev/android:latest
 ```
+
+## Exit status and output
+
+- A command passed to the container runs with `exec`, so its exit status is
+  the container's.
+- Startup is quiet (`ENTRYPOINT_MESSAGE=no`), so captured output holds only
+  what your command prints.
+- Services stream errors only (`ENTRYPOINT_STREAM_LOGS=errors`).
+
+## Environment variables
+
+### Android toolchain
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `JAVA_HOME` | `/opt/jdk-17` | JDK |
+| `ANDROID_SDK_ROOT`, `ANDROID_HOME` | `/opt/android-sdk` | SDK root |
+| `ANDROID_CMDLINE_TOOLS_VERSION` | `15859902` | Installed cmdline-tools |
+| `ANDROID_PLATFORM_VERSIONS` | `android-34,android-35,android-36,android-37.2` | Installed platforms |
+| `ANDROID_BUILD_TOOLS_VERSION` | `35.0.0` | Installed build-tools |
+| `ANDROID_NDK_VERSION` | `27.3.13750724` | Installed NDK |
+| `ANDROID_CMAKE_VERSION` | `3.31.6` | Installed CMake |
+| `GRADLE_VERSION` | `8.14.9` | Pre-warmed Gradle |
+| `GRADLE_USER_HOME` | `/root/.gradle` | Gradle caches and wrapper |
+| `GRADLE_OPTS` | *(arm64: `aapt2` override)* | On arm64 the entrypoint appends the native `aapt2` path |
+| `KOTLIN_VERSION` | `2.5.0` | Installed Kotlin compiler |
+
+The `*_VERSION` variables describe what was installed; changing one at run
+time installs nothing.
+
+### Container runtime
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `TZ` / `TIMEZONE` | `America/New_York` | Time zone |
+| `LANG` | `en_US.UTF-8` | Locale; `LC_ALL` follows it |
+| `ENTRYPOINT_MESSAGE` | `no` | `yes` prints the startup messages |
+| `ENTRYPOINT_STREAM_LOGS` | `errors` | `errors`: service stderr reaches the container log; `all`: stdout and stderr; `yes`: the monitor follows `/data/logs/*/*.log`; `no`: nothing |
+| `DEBUGGER` | *(unset)* | `on` traces the entrypoint, as does a `/config/.debug` file |
+| `DEBUGGER_OPTIONS` | *(unset)* | Extra `set` flags used while debugging |
+| `HEALTH_ENABLED` | `yes` | Healthcheck switch |
+| `ENV_CONTAINER_NAME` | `android` | Name used in messages |
+| `CUSTOM_DNS` | *(unset)* | `yes` keeps your `/etc/resolv.conf` |
+| `DOCKER_HOST` | `unix://var/run/docker.sock` | Docker endpoint |
+| `BACKUP_DIR` | `/data/backups` | Target of the `backup` command |
+| `BACKUP_MAX_DAYS` | *(unset)* | Days of backups to keep |
+| `BACKUP_RUN_CRON` | *(unset)* | Hours between repeated backups |
+
+Set the host name with `--hostname`, not with `-e`. For a persistent
+override, put `export` lines in `/config/env/*.sh`; those files are read
+last and win.
+
+### Services
+
+The image ships no service. These apply to `init.d` scripts you add to an
+image built from it.
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `PUID`, `PGID` | *(unset)* | User and group a service runs as |
+| `START_SERVICES` | `yes` | Set to `no` once the PID file exists |
+| `CONTAINER_INIT` | `no` | `yes` initializes without running services |
+| `{APPNAME}_ENABLED` | `yes` | Any other value disables that service |
+| `ENTRYPOINT_STOP_SERVICES` | `no` | `yes` stops services cleanly on container stop or failed start |
+| `ENTRYPOINT_EXIT_ON_SERVICE_EXIT` | `no` | `yes` stops the container when a daemon exits |
+| `ENTRYPOINT_STOP_TIMEOUT` | `8` | Seconds to wait for services to stop |
+| `EXIT_ON_SERVICE_FAILURE` | `true` | Exit when two or more services fail to start |
+| `SERVICE_MONITOR_INTERVAL` | `60` | Seconds between process checks |
+| `SERVICE_FAILURE_THRESHOLD` | `3` | Missing processes that end the container |
 
 ## Build an Android app with this image
 

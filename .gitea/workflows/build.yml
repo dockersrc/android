@@ -43,7 +43,7 @@ jobs:
         with:
           registry: ${{ steps.meta.outputs.registry_host }}
           username: ${{ vars.PKG_REGISTRY_USER || github.actor }}
-          password: ${{ secrets.PKG_REGISTRY_TOKEN || secrets.GITEA_TOKEN }}
+          password: ${{ secrets.PKG_REGISTRY_TOKEN }}
 
       # ── Optional: login to external registry when vars.DOCKER_USERNAME is set ──
       # vars.DOCKER_REGISTRY defaults to docker.io; set it to push elsewhere.
