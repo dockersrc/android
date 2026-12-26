@@ -111,6 +111,18 @@ ln -sfn "/opt/kotlinc/bin/kotlin" "/usr/local/bin/kotlin"
 rm -rf "/tmp/kotlin"
 kotlinc -version
 
+# The standalone CLI lints sources without Gradle, so no project toolchain version limits it
+DETEKT_VERSION="1.23.8"
+DETEKT_SHA256="3afe89a11120303c73c9bdda3d8fe558dd9070a6937d27819ddc04b275381245"
+echo "Installing detekt ${DETEKT_VERSION}"
+CUSTOM_DETEKT_URL="https://repo1.maven.org/maven2/io/gitlab/arturbosch/detekt/detekt-cli/${DETEKT_VERSION}"
+mkdir -p "/opt/detekt"
+wget -q "${CUSTOM_DETEKT_URL}/detekt-cli-${DETEKT_VERSION}-all.jar" -O "/opt/detekt/detekt-cli.jar"
+printf '%s  %s\n' "$DETEKT_SHA256" "/opt/detekt/detekt-cli.jar" | sha256sum -c -
+printf '#!/bin/sh\nexec java -jar /opt/detekt/detekt-cli.jar "$@"\n' >"/usr/local/bin/detekt"
+chmod 755 "/usr/local/bin/detekt"
+detekt --version
+
 if [ -n "$ANDROID_SDK_ROOT" ]; then
   echo "Installing the Android SDK cmdline-tools"
   mkdir -p "$ANDROID_SDK_ROOT"
@@ -192,4 +204,3 @@ exit $exitCode
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 # ex: ts=2 sw=2 et filetype=sh
 # - - - - - - - - - - - - - - - - - - - - - - - - -
-

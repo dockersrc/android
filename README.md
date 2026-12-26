@@ -21,6 +21,7 @@ is identical across projects does.
 | CMake | `3.31.6` | via `sdkmanager`, for native/JNI builds |
 | Gradle | `8.14.9` | wrapper distribution pre-warmed into `$GRADLE_USER_HOME` (hashed dist dir, `.ok` marker) so `./gradlew` never re-downloads it; also linked as `/usr/local/bin/gradle` |
 | Kotlin compiler | `kotlinc` `2.5.0` | official JetBrains release zip in `/opt/kotlinc`, SHA-256 verified |
+| detekt CLI | `detekt` `1.23.8` | standalone jar in `/opt/detekt`, SHA-256 verified |
 | GitHub CLI | `gh` | from the official apt repo, for release/CI steps that shell out to `gh` |
 | GitLab CLI | `glab` `1.141.0` | official release tarball, SHA-256 verified |
 | Gitea CLI | `tea` `0.16.0` | official release binary, SHA-256 verified |
@@ -180,6 +181,14 @@ docker run --rm --name {project_name}-$(tr -dc 'a-z0-9' </dev/urandom | head -c8
   instead of silently fetching a different version.
 - `gh` is on `PATH` for CI steps (e.g. `gh release delete`, `gh release
   upload`) that run inside this image.
+
+## Static analysis with detekt
+
+The standalone CLI reads the sources directly, without Gradle, so it does not
+depend on a project's Kotlin, Gradle or AGP versions. It takes `--input`,
+`--build-upon-default-config` and `--baseline`; add `--create-baseline` once
+to record the existing findings. Rules that need type resolution do not run
+without a classpath.
 
 ## via docker-compose
 
