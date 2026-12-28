@@ -12,7 +12,8 @@ is identical across projects does.
 | Component | Version | Notes |
 |---|---|---|
 | Base OS | `casjaysdev/debian` | via `ENV_PULL_URL` |
-| Shell tooling | `bash`, `shfmt`, `shellcheck` | Debian packages |
+| Shell and config tooling | `bash`, `shfmt`, `shellcheck`, `actionlint`, `jq`, `yq` | Debian packages plus checksum-verified actionlint release |
+| Markdown linting | `markdownlint-cli2` `0.18.1` | installed from npm |
 | JDK | 17 (Temurin) | installed from the Adoptium apt repo, `JAVA_HOME=/opt/jdk-17` |
 | Android SDK cmdline-tools | `15859902` | `$ANDROID_SDK_ROOT/cmdline-tools/latest` |
 | Android platforms | `android-34`, `android-35`, `android-36`, `android-37.2` | via `sdkmanager` |
@@ -21,6 +22,7 @@ is identical across projects does.
 | CMake | `3.31.6` | via `sdkmanager`, for native/JNI builds |
 | Gradle | `8.14.9` | wrapper distribution pre-warmed into `$GRADLE_USER_HOME` (hashed dist dir, `.ok` marker) so `./gradlew` never re-downloads it; also linked as `/usr/local/bin/gradle` |
 | Kotlin compiler | `kotlinc` `2.5.0` | official JetBrains release zip in `/opt/kotlinc`, SHA-256 verified |
+| ktlint | `2.0.0` | native amd64 binary or cross-platform ARM64 release executable, SHA-256 verified |
 | detekt CLI | `detekt` `1.23.8` | standalone jar in `/opt/detekt`, SHA-256 verified |
 | GitHub CLI | `gh` | from the official apt repo, for release/CI steps that shell out to `gh` |
 | GitLab CLI | `glab` `1.141.0` | official release tarball, SHA-256 verified |
@@ -42,7 +44,7 @@ overridable at build time via `--build-arg` (see `Dockerfile` for the full
 ### How it's built
 
 - `PACK_LIST` (wired from `ENV_PACKAGES` in `.env.scripts`) installs
-  `wget unzip git curl gnupg xz-utils bash shfmt shellcheck` from the base distro's own repos: the fetch and
+  `wget unzip git curl gnupg xz-utils bash shfmt shellcheck jq yq nodejs npm` from the base distro's own repos: the fetch and
   unpack tools plus the shell tooling. `ca-certificates` is already
   installed by the base template before `PACK_LIST` runs.
 - `rootfs/root/docker/setup/02-packages.sh` adds the Adoptium Temurin and
