@@ -123,6 +123,47 @@ printf '#!/bin/sh\nexec java -jar /opt/detekt/detekt-cli.jar "$@"\n' >"/usr/loca
 chmod 755 "/usr/local/bin/detekt"
 detekt --version
 
+CUSTOM_KTLINT_VERSION="2.0.0"
+CUSTOM_KTLINT_DIR="/tmp/ktlint-${CUSTOM_KTLINT_VERSION}"
+case "$CUSTOM_ARCH" in
+  amd64)
+    CUSTOM_KTLINT_ASSET="ktlint_linux-x86-64"
+    CUSTOM_KTLINT_SHA256="78c02e7af9127883b76fe691ff6607d140b4d6fcb09f3d19847fa111fe96c4f0"
+    ;;
+  arm64)
+    CUSTOM_KTLINT_ASSET="ktlint"
+    CUSTOM_KTLINT_SHA256="863fb449dff3d682a28eef9d00efec86e7da80228a413a11d235eda7472478e5"
+    ;;
+  *) echo "Unsupported ktlint architecture: $CUSTOM_ARCH" >&2; exit 69 ;;
+esac
+mkdir -p "$CUSTOM_KTLINT_DIR"
+wget -q "https://github.com/ktlint/ktlint/releases/download/${CUSTOM_KTLINT_VERSION}/${CUSTOM_KTLINT_ASSET}" \
+  -O "$CUSTOM_KTLINT_DIR/$CUSTOM_KTLINT_ASSET"
+printf '%s  %s\n' "$CUSTOM_KTLINT_SHA256" "$CUSTOM_KTLINT_DIR/$CUSTOM_KTLINT_ASSET" | sha256sum -c -
+install -m 0755 "$CUSTOM_KTLINT_DIR/$CUSTOM_KTLINT_ASSET" "/usr/local/bin/ktlint"
+rm -r -- "$CUSTOM_KTLINT_DIR"
+ktlint --version
+
+CUSTOM_ACTIONLINT_VERSION="1.7.12"
+CUSTOM_ACTIONLINT_ARCHIVE="actionlint_${CUSTOM_ACTIONLINT_VERSION}_linux_${CUSTOM_ARCH}.tar.gz"
+CUSTOM_ACTIONLINT_DIR="/tmp/actionlint-${CUSTOM_ACTIONLINT_VERSION}"
+CUSTOM_ACTIONLINT_URL="https://github.com/rhysd/actionlint/releases/download/v${CUSTOM_ACTIONLINT_VERSION}"
+case "$CUSTOM_ARCH" in
+  amd64) CUSTOM_ACTIONLINT_SHA256="8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8" ;;
+  arm64) CUSTOM_ACTIONLINT_SHA256="325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6" ;;
+  *) echo "Unsupported actionlint architecture: $CUSTOM_ARCH" >&2; exit 69 ;;
+esac
+mkdir -p "$CUSTOM_ACTIONLINT_DIR"
+wget -q "$CUSTOM_ACTIONLINT_URL/$CUSTOM_ACTIONLINT_ARCHIVE" -O "$CUSTOM_ACTIONLINT_DIR/$CUSTOM_ACTIONLINT_ARCHIVE"
+printf '%s  %s\n' "$CUSTOM_ACTIONLINT_SHA256" "$CUSTOM_ACTIONLINT_DIR/$CUSTOM_ACTIONLINT_ARCHIVE" | sha256sum -c -
+tar -xzf "$CUSTOM_ACTIONLINT_DIR/$CUSTOM_ACTIONLINT_ARCHIVE" -C "$CUSTOM_ACTIONLINT_DIR" actionlint
+install -m 0755 "$CUSTOM_ACTIONLINT_DIR/actionlint" "/usr/local/bin/actionlint"
+rm -r -- "$CUSTOM_ACTIONLINT_DIR"
+actionlint -version
+
+npm install --global --no-audit --no-fund markdownlint-cli2@0.18.1
+markdownlint-cli2 --version
+
 if [ -n "$ANDROID_SDK_ROOT" ]; then
   echo "Installing the Android SDK cmdline-tools"
   mkdir -p "$ANDROID_SDK_ROOT"

@@ -74,7 +74,7 @@ ARG GLAB_VERSION
 ARG TEA_VERSION
 ARG KOTLIN_VERSION
 
-ARG PACK_LIST="wget unzip git curl gnupg xz-utils bash shfmt shellcheck "
+ARG PACK_LIST="wget unzip git curl gnupg xz-utils bash shfmt shellcheck jq yq nodejs npm "
 
 ENV ENV=~/.profile
 ENV SHELL="/bin/sh"
@@ -311,4 +311,3 @@ STOPSIGNAL SIGRTMIN+3
 
 ENTRYPOINT [ "tini", "-p", "SIGTERM","--", "/usr/local/bin/entrypoint.sh" ]
 HEALTHCHECK --start-period=10m --interval=5m --timeout=15s CMD [ "/usr/local/bin/entrypoint.sh", "healthcheck" ]
-
