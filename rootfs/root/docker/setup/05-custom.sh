@@ -221,8 +221,13 @@ markdownlint-cli2 --version
 
 if [ -n "$ANDROID_SDK_ROOT" ]; then
   echo "Installing the Android SDK cmdline-tools"
+  case "$CUSTOM_ARCH" in
+    amd64) CUSTOM_CMDLINE_TOOLS_VERSION="$ANDROID_CMDLINE_TOOLS_VERSION" ;;
+    arm64) CUSTOM_CMDLINE_TOOLS_VERSION="$ANDROID_CMDLINE_TOOLS_ARM64_VERSION" ;;
+    *) echo "Unsupported cmdline-tools architecture: $CUSTOM_ARCH" >&2; exit 69 ;;
+  esac
   mkdir -p "$ANDROID_SDK_ROOT"
-  wget -q "https://dl.google.com/android/repository/commandlinetools-linux-${ANDROID_CMDLINE_TOOLS_VERSION}_latest.zip" -O "/tmp/cmdline-tools.zip"
+  wget -q "https://dl.google.com/android/repository/commandlinetools-linux-${CUSTOM_CMDLINE_TOOLS_VERSION}_latest.zip" -O "/tmp/cmdline-tools.zip"
   unzip -q "/tmp/cmdline-tools.zip" -d "/tmp/cmdline-tools-raw"
   mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
   mv "/tmp/cmdline-tools-raw/cmdline-tools" "$ANDROID_SDK_ROOT/cmdline-tools/latest"

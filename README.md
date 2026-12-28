@@ -15,7 +15,7 @@ is identical across projects does.
 | Shell and config tooling | `bash`, `shfmt`, `shellcheck`, `actionlint`, `jq`, `yq` | actionlint resolves the latest GitHub release at build time and verifies its release checksum |
 | Markdown linting | `markdownlint-cli2` | latest release compatible with installed Node; fallbacks are `0.22.1` for Node 20 and `0.17.0` for Node 18 |
 | JDK | 17 (Temurin) | installed from the Adoptium apt repo, `JAVA_HOME=/opt/jdk-17` |
-| Android SDK cmdline-tools | `17093898` | `$ANDROID_SDK_ROOT/cmdline-tools/latest` |
+| Android SDK cmdline-tools | amd64: `17093898`; arm64: `15859902` | `$ANDROID_SDK_ROOT/cmdline-tools/latest` |
 | Android platforms | `android-34`, `android-35`, `android-36` | valid integer API levels installed via `sdkmanager` |
 | Android build-tools | `37.0.0` | latest stable `sdkmanager` package |
 | Android NDK | `30.0.16248370` (r30) | via `sdkmanager` on amd64; checksum-verified community host build on arm64 |
@@ -38,6 +38,7 @@ GitHub release binary on both architectures.
 `GRADLE_USER_HOME` defaults to `/root/.gradle`. All of the above are
 overridable at build time via `--build-arg` (see `Dockerfile` for the full
 `ARG` list and defaults: `ANDROID_CMDLINE_TOOLS_VERSION`,
+`ANDROID_CMDLINE_TOOLS_ARM64_VERSION`,
 `ANDROID_PLATFORM_VERSIONS`, `ANDROID_BUILD_TOOLS_VERSION`,
 `ANDROID_NDK_VERSION`, `ANDROID_CMAKE_VERSION`, `GRADLE_VERSION`, `GLAB_VERSION`, `TEA_VERSION`, `KOTLIN_VERSION`).
 
@@ -106,7 +107,8 @@ casjaysdev/android:latest
 |----------|---------|---------|
 | `JAVA_HOME` | `/opt/jdk-17` | JDK |
 | `ANDROID_SDK_ROOT`, `ANDROID_HOME` | `/opt/android-sdk` | SDK root |
-| `ANDROID_CMDLINE_TOOLS_VERSION` | `17093898` | Installed cmdline-tools archive ID |
+| `ANDROID_CMDLINE_TOOLS_VERSION` | `17093898` | amd64 cmdline-tools archive ID |
+| `ANDROID_CMDLINE_TOOLS_ARM64_VERSION` | `15859902` | ARM64-compatible cmdline-tools archive ID |
 | `ANDROID_PLATFORM_VERSIONS` | `android-34,android-35,android-36` | Integer API-level package IDs |
 | `ANDROID_BUILD_TOOLS_VERSION` | `37.0.0` | Installed build-tools |
 | `ANDROID_NDK_VERSION` | `30.0.16248370` | Installed NDK |
