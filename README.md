@@ -12,8 +12,8 @@ is identical across projects does.
 | Component | Version | Notes |
 |---|---|---|
 | Base OS | `casjaysdev/debian` | via `ENV_PULL_URL` |
-| Shell and config tooling | `bash`, `shfmt`, `shellcheck`, `actionlint`, `jq`, `yq` | Debian packages plus checksum-verified actionlint release |
-| Markdown linting | `markdownlint-cli2` `0.18.1` | installed from npm |
+| Shell and config tooling | `bash`, `shfmt`, `shellcheck`, `actionlint`, `jq`, `yq` | actionlint resolves the latest GitHub release at build time and verifies its release checksum |
+| Markdown linting | `markdownlint-cli2` | latest npm release at build time, with a pinned fallback |
 | JDK | 17 (Temurin) | installed from the Adoptium apt repo, `JAVA_HOME=/opt/jdk-17` |
 | Android SDK cmdline-tools | `15859902` | `$ANDROID_SDK_ROOT/cmdline-tools/latest` |
 | Android platforms | `android-34`, `android-35`, `android-36`, `android-37.2` | via `sdkmanager` |
@@ -22,7 +22,7 @@ is identical across projects does.
 | CMake | `3.31.6` | via `sdkmanager`, for native/JNI builds |
 | Gradle | `8.14.9` | wrapper distribution pre-warmed into `$GRADLE_USER_HOME` (hashed dist dir, `.ok` marker) so `./gradlew` never re-downloads it; also linked as `/usr/local/bin/gradle` |
 | Kotlin compiler | `kotlinc` `2.5.0` | official JetBrains release zip in `/opt/kotlinc`, SHA-256 verified |
-| ktlint | `2.0.0` | native amd64 binary or cross-platform ARM64 release executable, SHA-256 verified |
+| ktlint | latest GitHub release at build time | native amd64 binary or cross-platform ARM64 release executable, SHA-256 verified |
 | detekt CLI | `detekt` `1.23.8` | standalone jar in `/opt/detekt`, SHA-256 verified |
 | GitHub CLI | `gh` | from the official apt repo, for release/CI steps that shell out to `gh` |
 | GitLab CLI | `glab` `1.141.0` | official release tarball, SHA-256 verified |
