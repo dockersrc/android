@@ -37,8 +37,8 @@ exitCode=0
 # Pinned community arm64 builds (Google ships no Linux arm64 host binaries); SHA-256 verified before use
 CUSTOM_ARM64_TOOLS_VERSION="37.0.0"
 CUSTOM_ARM64_TOOLS_SHA256="f6a4783f86e4edb164df6e5444681f817039f5a75f626299e55904e82795e234"
-CUSTOM_ARM64_NDK_RELEASE="v1.0.7"
-CUSTOM_ARM64_NDK_SHA256="d088c89320c596dcd69cccd5c01a9c282825ece2301ccfdc2d46a64e0a1f48c2"
+CUSTOM_ARM64_NDK_RELEASE="v1.0.1"
+CUSTOM_ARM64_NDK_SHA256="17ce5aa889ed26a2fcc15d1f1ddb1fbce43be736be2eb3fd49644bccae34aeea"
 
 # Resolve the latest GitHub release with a pinned fallback
 __gh_latest() {
@@ -231,11 +231,11 @@ if [ -n "$ANDROID_SDK_ROOT" ]; then
   echo "Accepting Android SDK licenses"
   yes | sdkmanager --licenses >/dev/null 2>&1 || true
 
-  echo "Installing Android SDK platforms, build-tools, cmake and NDK"
+  echo "Installing Android SDK platforms, build-tools and NDK"
   sdk_packages="platform-tools build-tools;${ANDROID_BUILD_TOOLS_VERSION}"
-  # Google only ships Linux x86_64 native binaries; arm64 gets community builds below
+  # Google only ships Linux x86_64 native NDK binaries; arm64 gets a community build below
   if [ "$CUSTOM_ARCH" = "amd64" ]; then
-    sdk_packages="$sdk_packages cmake;${ANDROID_CMAKE_VERSION} ndk;${ANDROID_NDK_VERSION}"
+    sdk_packages="$sdk_packages ndk;${ANDROID_NDK_VERSION}"
   fi
   IFS=','
   for platform in $ANDROID_PLATFORM_VERSIONS; do
@@ -255,31 +255,50 @@ if [ -n "$ANDROID_SDK_ROOT" ]; then
     cp -f "/tmp/arm64-tools/platform-tools"/* "$ANDROID_SDK_ROOT/platform-tools/"
     rm -rf "/tmp/arm64-tools" "/tmp/arm64-tools.zip"
 
-    echo "Installing the arm64 NDK (kaspersigi/android-ndk-r27d-linux-aarch64 ${CUSTOM_ARM64_NDK_RELEASE})"
-    wget -q "https://github.com/kaspersigi/android-ndk-r27d-linux-aarch64/releases/download/${CUSTOM_ARM64_NDK_RELEASE}/android-ndk-r27d-linux.zip" -O "/tmp/arm64-ndk.zip"
+    echo "Installing the arm64 NDK (kaspersigi/android-ndk-r30-linux-aarch64 ${CUSTOM_ARM64_NDK_RELEASE})"
+    wget -q "https://github.com/kaspersigi/android-ndk-r30-linux-aarch64/releases/download/${CUSTOM_ARM64_NDK_RELEASE}/android-ndk-r30-linux.zip" -O "/tmp/arm64-ndk.zip"
     printf '%s  %s\n' "$CUSTOM_ARM64_NDK_SHA256" "/tmp/arm64-ndk.zip" | sha256sum -c -
     unzip -q "/tmp/arm64-ndk.zip" -d "/tmp/arm64-ndk"
     rm -f "/tmp/arm64-ndk.zip"
     mkdir -p "$ANDROID_SDK_ROOT/ndk"
-    mv "/tmp/arm64-ndk/android-ndk-r27d" "$ANDROID_SDK_ROOT/ndk/${ANDROID_NDK_VERSION}"
+    mv "/tmp/arm64-ndk/android-ndk-r30" "$ANDROID_SDK_ROOT/ndk/${ANDROID_NDK_VERSION}"
     rm -rf "/tmp/arm64-ndk"
     grep -q -- "^Pkg.Revision = ${ANDROID_NDK_VERSION}\$" "$ANDROID_SDK_ROOT/ndk/${ANDROID_NDK_VERSION}/source.properties" || {
       echo "arm64 NDK revision does not match ANDROID_NDK_VERSION=${ANDROID_NDK_VERSION}" >&2
       exit 1
     }
 
-    echo "Linking distro cmake and ninja as SDK cmake ${ANDROID_CMAKE_VERSION}"
-    pkmgr install cmake ninja-build
-    cmake --version | head -n1 | grep -q -- " ${ANDROID_CMAKE_VERSION}\$" || {
-      echo "Distro cmake does not match ANDROID_CMAKE_VERSION=${ANDROID_CMAKE_VERSION}" >&2
-      exit 1
-    }
-    mkdir -p "$ANDROID_SDK_ROOT/cmake/${ANDROID_CMAKE_VERSION}/bin"
-    for bin in cmake ctest cpack ninja; do
-      ln -sf "$(command -v "$bin")" "$ANDROID_SDK_ROOT/cmake/${ANDROID_CMAKE_VERSION}/bin/$bin"
-    done
-    printf 'Pkg.Desc = CMake\nPkg.Revision = %s\n' "$ANDROID_CMAKE_VERSION" >"$ANDROID_SDK_ROOT/cmake/${ANDROID_CMAKE_VERSION}/source.properties"
   fi
+
+  echo "Installing CMake ${ANDROID_CMAKE_VERSION}"
+  case "$CUSTOM_ARCH" in
+    amd64) CUSTOM_CMAKE_ARCH="x86_64" ;;
+    arm64) CUSTOM_CMAKE_ARCH="aarch64" ;;
+    *) echo "Unsupported CMake architecture: $CUSTOM_ARCH" >&2; exit 69 ;;
+  esac
+  CUSTOM_CMAKE_ARCHIVE="cmake-${ANDROID_CMAKE_VERSION}-linux-${CUSTOM_CMAKE_ARCH}.tar.gz"
+  CUSTOM_CMAKE_RELEASE_URL="https://github.com/Kitware/CMake/releases/download/v${ANDROID_CMAKE_VERSION}"
+  CUSTOM_CMAKE_DOWNLOAD_DIR="/tmp/cmake-${ANDROID_CMAKE_VERSION}-${CUSTOM_CMAKE_ARCH}"
+  CUSTOM_CMAKE_INSTALL_DIR="/usr/local/cmake-${ANDROID_CMAKE_VERSION}-${CUSTOM_CMAKE_ARCH}"
+  mkdir -p "$CUSTOM_CMAKE_DOWNLOAD_DIR" "$CUSTOM_CMAKE_INSTALL_DIR"
+  wget -q "$CUSTOM_CMAKE_RELEASE_URL/$CUSTOM_CMAKE_ARCHIVE" -O "$CUSTOM_CMAKE_DOWNLOAD_DIR/$CUSTOM_CMAKE_ARCHIVE"
+  wget -q "$CUSTOM_CMAKE_RELEASE_URL/cmake-${ANDROID_CMAKE_VERSION}-SHA-256.txt" -O "$CUSTOM_CMAKE_DOWNLOAD_DIR/checksums.txt"
+  (cd "$CUSTOM_CMAKE_DOWNLOAD_DIR" && grep -F -- " $CUSTOM_CMAKE_ARCHIVE" checksums.txt | sha256sum -c -)
+  tar -xzf "$CUSTOM_CMAKE_DOWNLOAD_DIR/$CUSTOM_CMAKE_ARCHIVE" -C "$CUSTOM_CMAKE_INSTALL_DIR" --strip-components=1
+  for bin in cmake ctest cpack; do
+    ln -sfn "$CUSTOM_CMAKE_INSTALL_DIR/bin/$bin" "/usr/local/bin/$bin"
+  done
+  pkmgr install ninja-build
+  cmake --version | head -n1 | grep -q -- " ${ANDROID_CMAKE_VERSION}\$" || {
+    echo "Installed CMake does not match ANDROID_CMAKE_VERSION=${ANDROID_CMAKE_VERSION}" >&2
+    exit 1
+  }
+  mkdir -p "$ANDROID_SDK_ROOT/cmake/${ANDROID_CMAKE_VERSION}/bin"
+  for bin in cmake ctest cpack ninja; do
+    ln -sfn "$(command -v "$bin")" "$ANDROID_SDK_ROOT/cmake/${ANDROID_CMAKE_VERSION}/bin/$bin"
+  done
+  printf 'Pkg.Desc = CMake\nPkg.Revision = %s\n' "$ANDROID_CMAKE_VERSION" >"$ANDROID_SDK_ROOT/cmake/${ANDROID_CMAKE_VERSION}/source.properties"
+  rm -r -- "$CUSTOM_CMAKE_DOWNLOAD_DIR"
 
   echo "Pre-warming the Gradle wrapper distribution"
   dist_url="https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip"

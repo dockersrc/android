@@ -15,12 +15,12 @@ is identical across projects does.
 | Shell and config tooling | `bash`, `shfmt`, `shellcheck`, `actionlint`, `jq`, `yq` | actionlint resolves the latest GitHub release at build time and verifies its release checksum |
 | Markdown linting | `markdownlint-cli2` | latest release compatible with installed Node; fallbacks are `0.22.1` for Node 20 and `0.17.0` for Node 18 |
 | JDK | 17 (Temurin) | installed from the Adoptium apt repo, `JAVA_HOME=/opt/jdk-17` |
-| Android SDK cmdline-tools | `15859902` | `$ANDROID_SDK_ROOT/cmdline-tools/latest` |
-| Android platforms | `android-34`, `android-35`, `android-36`, `android-37.2` | via `sdkmanager` |
-| Android build-tools | `35.0.0` | via `sdkmanager` |
-| Android NDK | `27.3.13750724` (r27d LTS) | via `sdkmanager`, for native/JNI builds |
-| CMake | `3.31.6` | via `sdkmanager`, for native/JNI builds |
-| Gradle | `8.14.9` | wrapper distribution pre-warmed into `$GRADLE_USER_HOME` (hashed dist dir, `.ok` marker) so `./gradlew` never re-downloads it; also linked as `/usr/local/bin/gradle` |
+| Android SDK cmdline-tools | `17093898` | `$ANDROID_SDK_ROOT/cmdline-tools/latest` |
+| Android platforms | `android-34`, `android-35`, `android-36` | valid integer API levels installed via `sdkmanager` |
+| Android build-tools | `37.0.0` | latest stable `sdkmanager` package |
+| Android NDK | `30.0.16248370` (r30) | via `sdkmanager` on amd64; checksum-verified community host build on arm64 |
+| CMake | `4.5.2` | official GitHub release binaries for amd64 and arm64, SHA-256 verified |
+| Gradle | `9.9.4` | wrapper distribution pre-warmed into `$GRADLE_USER_HOME` (hashed dist dir, `.ok` marker) so `./gradlew` never re-downloads it; also linked as `/usr/local/bin/gradle` |
 | Kotlin compiler | `kotlinc` `2.5.0` | official JetBrains release zip in `/opt/kotlinc`, SHA-256 verified |
 | ktlint | latest GitHub release at build time | native amd64 binary or cross-platform ARM64 release executable, SHA-256 verified |
 | detekt CLI | `detekt` `1.23.8` | standalone jar in `/opt/detekt`, SHA-256 verified |
@@ -29,10 +29,10 @@ is identical across projects does.
 | Gitea CLI | `tea` `0.16.0` | official release binary, SHA-256 verified |
 
 Google ships no Linux arm64 host binaries for the NDK, build-tools or
-platform-tools. The `linux/arm64` image uses community builds instead
-(`lzhiyong/android-sdk-tools` 37.0.0 over build-tools and platform-tools,
-`kaspersigi/android-ndk-r27d-linux-aarch64` for the NDK, both SHA-256
-verified) and links Debian's `cmake` and `ninja` as the SDK CMake.
+platform-tools. The `linux/arm64` image uses checksum-verified community builds
+(`lzhiyong/android-sdk-tools` 37.0.0 and
+`kaspersigi/android-ndk-r30-linux-aarch64` v1.0.1). CMake uses the same official
+GitHub release binary on both architectures.
 
 `ANDROID_HOME` / `ANDROID_SDK_ROOT` default to `/opt/android-sdk`.
 `GRADLE_USER_HOME` defaults to `/root/.gradle`. All of the above are
@@ -106,12 +106,12 @@ casjaysdev/android:latest
 |----------|---------|---------|
 | `JAVA_HOME` | `/opt/jdk-17` | JDK |
 | `ANDROID_SDK_ROOT`, `ANDROID_HOME` | `/opt/android-sdk` | SDK root |
-| `ANDROID_CMDLINE_TOOLS_VERSION` | `15859902` | Installed cmdline-tools |
-| `ANDROID_PLATFORM_VERSIONS` | `android-34,android-35,android-36,android-37.2` | Installed platforms |
-| `ANDROID_BUILD_TOOLS_VERSION` | `35.0.0` | Installed build-tools |
-| `ANDROID_NDK_VERSION` | `27.3.13750724` | Installed NDK |
-| `ANDROID_CMAKE_VERSION` | `3.31.6` | Installed CMake |
-| `GRADLE_VERSION` | `8.14.9` | Pre-warmed Gradle |
+| `ANDROID_CMDLINE_TOOLS_VERSION` | `17093898` | Installed cmdline-tools archive ID |
+| `ANDROID_PLATFORM_VERSIONS` | `android-34,android-35,android-36` | Integer API-level package IDs |
+| `ANDROID_BUILD_TOOLS_VERSION` | `37.0.0` | Installed build-tools |
+| `ANDROID_NDK_VERSION` | `30.0.16248370` | Installed NDK |
+| `ANDROID_CMAKE_VERSION` | `4.5.2` | Installed CMake |
+| `GRADLE_VERSION` | `9.9.4` | Pre-warmed Gradle |
 | `GRADLE_USER_HOME` | `/root/.gradle` | Gradle caches and wrapper |
 | `GRADLE_OPTS` | *(arm64: `aapt2` override)* | On arm64 the entrypoint appends the native `aapt2` path |
 | `KOTLIN_VERSION` | `2.5.0` | Installed Kotlin compiler |
@@ -225,7 +225,7 @@ cd "$HOME/Projects/github/dockersrc/android" && buildx all
 To override a pinned version at build time:
 
 ```shell
-docker build --build-arg ANDROID_BUILD_TOOLS_VERSION=35.0.0 -t casjaysdev/android:latest .
+docker build --build-arg ANDROID_BUILD_TOOLS_VERSION=37.0.0 -t casjaysdev/android:latest .
 ```
 
 ## Authors
