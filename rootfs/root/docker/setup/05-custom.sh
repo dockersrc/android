@@ -23,7 +23,7 @@
 set -eo pipefail
 if [ "$DEBUGGER" = "on" ]; then
   echo "Enabling debugging"
-  set -x$DEBUGGER_OPTIONS
+  set -x"$DEBUGGER_OPTIONS"
 fi
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 # Set env variables
@@ -39,6 +39,34 @@ CUSTOM_ARM64_TOOLS_VERSION="37.0.0"
 CUSTOM_ARM64_TOOLS_SHA256="f6a4783f86e4edb164df6e5444681f817039f5a75f626299e55904e82795e234"
 CUSTOM_ARM64_NDK_RELEASE="v1.0.7"
 CUSTOM_ARM64_NDK_SHA256="d088c89320c596dcd69cccd5c01a9c282825ece2301ccfdc2d46a64e0a1f48c2"
+
+# Resolve the latest GitHub release with a pinned fallback
+__gh_latest() {
+  local repo="$1" fallback="$2" attempt ver
+  for attempt in 1 2 3; do
+    ver="$(curl -q -fLSs "https://api.github.com/repos/${repo}/releases/latest" | jq -r '.tag_name // empty' || true)"
+    if [ -n "$ver" ]; then
+      printf '%s\n' "$ver"
+      return 0
+    fi
+    [ "$attempt" -eq 3 ] || sleep 2
+  done
+  printf '%s\n' "$fallback"
+}
+
+# Resolve the latest npm package version with a pinned fallback
+__npm_latest() {
+  local package="$1" fallback="$2" attempt ver
+  for attempt in 1 2 3; do
+    ver="$(curl -q -fLSs "https://registry.npmjs.org/${package}/latest" | jq -r '.version // empty' || true)"
+    if [ -n "$ver" ]; then
+      printf '%s\n' "$ver"
+      return 0
+    fi
+    [ "$attempt" -eq 3 ] || sleep 2
+  done
+  printf '%s\n' "$fallback"
+}
 
 # Gradle names the wrapper dist dir after base36(md5(distributionUrl)); pure bash so no extra packages are needed
 __md5_base36() {
@@ -123,19 +151,31 @@ printf '#!/bin/sh\nexec java -jar /opt/detekt/detekt-cli.jar "$@"\n' >"/usr/loca
 chmod 755 "/usr/local/bin/detekt"
 detekt --version
 
-CUSTOM_KTLINT_VERSION="2.0.0"
-CUSTOM_KTLINT_DIR="/tmp/ktlint-${CUSTOM_KTLINT_VERSION}"
+CUSTOM_KTLINT_FALLBACK="2.0.0"
+CUSTOM_KTLINT_RELEASE_JSON="/tmp/ktlint-release.json"
 case "$CUSTOM_ARCH" in
-  amd64)
-    CUSTOM_KTLINT_ASSET="ktlint_linux-x86-64"
-    CUSTOM_KTLINT_SHA256="78c02e7af9127883b76fe691ff6607d140b4d6fcb09f3d19847fa111fe96c4f0"
-    ;;
-  arm64)
-    CUSTOM_KTLINT_ASSET="ktlint"
-    CUSTOM_KTLINT_SHA256="863fb449dff3d682a28eef9d00efec86e7da80228a413a11d235eda7472478e5"
-    ;;
+  amd64) CUSTOM_KTLINT_ASSET="ktlint_linux-x86-64" ;;
+  arm64) CUSTOM_KTLINT_ASSET="ktlint" ;;
   *) echo "Unsupported ktlint architecture: $CUSTOM_ARCH" >&2; exit 69 ;;
 esac
+if curl -q -fLSs "https://api.github.com/repos/ktlint/ktlint/releases/latest" -o "$CUSTOM_KTLINT_RELEASE_JSON"; then
+  CUSTOM_KTLINT_VERSION="$(jq -r '.tag_name // empty' "$CUSTOM_KTLINT_RELEASE_JSON")"
+  CUSTOM_KTLINT_VERSION="${CUSTOM_KTLINT_VERSION#v}"
+  CUSTOM_KTLINT_SHA256="$(jq -r --arg asset "$CUSTOM_KTLINT_ASSET" '.assets[] | select(.name == $asset) | .digest // empty' "$CUSTOM_KTLINT_RELEASE_JSON" | sed 's/^sha256://')"
+else
+  CUSTOM_KTLINT_VERSION="$CUSTOM_KTLINT_FALLBACK"
+fi
+if [ -z "$CUSTOM_KTLINT_VERSION" ] || [ -z "${CUSTOM_KTLINT_SHA256:-}" ]; then
+  CUSTOM_KTLINT_VERSION="$CUSTOM_KTLINT_FALLBACK"
+  case "$CUSTOM_ARCH" in
+    amd64) CUSTOM_KTLINT_SHA256="78c02e7af9127883b76fe691ff6607d140b4d6fcb09f3d19847fa111fe96c4f0" ;;
+    arm64) CUSTOM_KTLINT_SHA256="863fb449dff3d682a28eef9d00efec86e7da80228a413a11d235eda7472478e5" ;;
+  esac
+fi
+if [ -f "$CUSTOM_KTLINT_RELEASE_JSON" ]; then
+  rm -- "$CUSTOM_KTLINT_RELEASE_JSON"
+fi
+CUSTOM_KTLINT_DIR="/tmp/ktlint-${CUSTOM_KTLINT_VERSION}"
 mkdir -p "$CUSTOM_KTLINT_DIR"
 wget -q "https://github.com/ktlint/ktlint/releases/download/${CUSTOM_KTLINT_VERSION}/${CUSTOM_KTLINT_ASSET}" \
   -O "$CUSTOM_KTLINT_DIR/$CUSTOM_KTLINT_ASSET"
@@ -144,24 +184,39 @@ install -m 0755 "$CUSTOM_KTLINT_DIR/$CUSTOM_KTLINT_ASSET" "/usr/local/bin/ktlint
 rm -r -- "$CUSTOM_KTLINT_DIR"
 ktlint --version
 
-CUSTOM_ACTIONLINT_VERSION="1.7.12"
+CUSTOM_ACTIONLINT_VERSION="$(__gh_latest rhysd/actionlint v1.7.12)"
+CUSTOM_ACTIONLINT_VERSION="${CUSTOM_ACTIONLINT_VERSION#v}"
 CUSTOM_ACTIONLINT_ARCHIVE="actionlint_${CUSTOM_ACTIONLINT_VERSION}_linux_${CUSTOM_ARCH}.tar.gz"
 CUSTOM_ACTIONLINT_DIR="/tmp/actionlint-${CUSTOM_ACTIONLINT_VERSION}"
 CUSTOM_ACTIONLINT_URL="https://github.com/rhysd/actionlint/releases/download/v${CUSTOM_ACTIONLINT_VERSION}"
-case "$CUSTOM_ARCH" in
-  amd64) CUSTOM_ACTIONLINT_SHA256="8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8" ;;
-  arm64) CUSTOM_ACTIONLINT_SHA256="325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6" ;;
-  *) echo "Unsupported actionlint architecture: $CUSTOM_ARCH" >&2; exit 69 ;;
-esac
+case "$CUSTOM_ARCH" in amd64 | arm64) ;; *) echo "Unsupported actionlint architecture: $CUSTOM_ARCH" >&2; exit 69 ;; esac
 mkdir -p "$CUSTOM_ACTIONLINT_DIR"
 wget -q "$CUSTOM_ACTIONLINT_URL/$CUSTOM_ACTIONLINT_ARCHIVE" -O "$CUSTOM_ACTIONLINT_DIR/$CUSTOM_ACTIONLINT_ARCHIVE"
-printf '%s  %s\n' "$CUSTOM_ACTIONLINT_SHA256" "$CUSTOM_ACTIONLINT_DIR/$CUSTOM_ACTIONLINT_ARCHIVE" | sha256sum -c -
+wget -q "$CUSTOM_ACTIONLINT_URL/actionlint_${CUSTOM_ACTIONLINT_VERSION}_checksums.txt" -O "$CUSTOM_ACTIONLINT_DIR/checksums.txt"
+(cd "$CUSTOM_ACTIONLINT_DIR" && grep -F -- " $CUSTOM_ACTIONLINT_ARCHIVE" checksums.txt | sha256sum -c -)
 tar -xzf "$CUSTOM_ACTIONLINT_DIR/$CUSTOM_ACTIONLINT_ARCHIVE" -C "$CUSTOM_ACTIONLINT_DIR" actionlint
 install -m 0755 "$CUSTOM_ACTIONLINT_DIR/actionlint" "/usr/local/bin/actionlint"
 rm -r -- "$CUSTOM_ACTIONLINT_DIR"
 actionlint -version
 
-npm install --global --no-audit --no-fund markdownlint-cli2@0.18.1
+CUSTOM_MARKDOWNLINT_VERSION="$(__npm_latest markdownlint-cli2 0.25.0)"
+CUSTOM_NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
+CUSTOM_MARKDOWNLINT_ENGINE="$(curl -q -fLSs "https://registry.npmjs.org/markdownlint-cli2/${CUSTOM_MARKDOWNLINT_VERSION}" | jq -r '.engines.node // empty' || true)"
+CUSTOM_MARKDOWNLINT_MIN_NODE="$(printf '%s\n' "$CUSTOM_MARKDOWNLINT_ENGINE" | sed -nE 's/^>=([0-9]+).*/\1/p')"
+CUSTOM_MARKDOWNLINT_MIN_NODE="${CUSTOM_MARKDOWNLINT_MIN_NODE:-22}"
+if [ "$CUSTOM_NODE_MAJOR" -lt "$CUSTOM_MARKDOWNLINT_MIN_NODE" ]; then
+  if [ "$CUSTOM_NODE_MAJOR" -ge 22 ]; then
+    CUSTOM_MARKDOWNLINT_VERSION="0.25.0"
+  elif [ "$CUSTOM_NODE_MAJOR" -ge 20 ]; then
+    CUSTOM_MARKDOWNLINT_VERSION="0.22.1"
+  elif [ "$CUSTOM_NODE_MAJOR" -ge 18 ]; then
+    CUSTOM_MARKDOWNLINT_VERSION="0.17.0"
+  else
+    echo "markdownlint-cli2 requires Node 18 or newer" >&2
+    exit 69
+  fi
+fi
+npm install --global --no-audit --no-fund "markdownlint-cli2@${CUSTOM_MARKDOWNLINT_VERSION}"
 markdownlint-cli2 --version
 
 if [ -n "$ANDROID_SDK_ROOT" ]; then

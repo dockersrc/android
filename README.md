@@ -13,7 +13,7 @@ is identical across projects does.
 |---|---|---|
 | Base OS | `casjaysdev/debian` | via `ENV_PULL_URL` |
 | Shell and config tooling | `bash`, `shfmt`, `shellcheck`, `actionlint`, `jq`, `yq` | actionlint resolves the latest GitHub release at build time and verifies its release checksum |
-| Markdown linting | `markdownlint-cli2` | latest npm release at build time, with a pinned fallback |
+| Markdown linting | `markdownlint-cli2` | latest release compatible with installed Node; fallbacks are `0.22.1` for Node 20 and `0.17.0` for Node 18 |
 | JDK | 17 (Temurin) | installed from the Adoptium apt repo, `JAVA_HOME=/opt/jdk-17` |
 | Android SDK cmdline-tools | `15859902` | `$ANDROID_SDK_ROOT/cmdline-tools/latest` |
 | Android platforms | `android-34`, `android-35`, `android-36`, `android-37.2` | via `sdkmanager` |
